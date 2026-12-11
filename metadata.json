@@ -1,0 +1,6 @@
+{
+  "name": "SIBER-RAPOR — SMK Bhakti Insan Cendekia",
+  "description": "Sistem Informasi Berbasis Elektronik untuk Rapor Sekolah SMK Bhakti Insan Cendekia (Program Keahlian Bisnis Daring dan Pemasaran, Kurikulum Merdeka).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
