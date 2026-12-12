@@ -48,7 +48,10 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
   }, [subjects, schoolClass]);
 
   const umumSubjects = applicableSubjects.filter((s) => s.kelompok === 'Umum');
-  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok !== 'Umum');
+  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok === 'Kejuruan');
+  const mulokSubjects = applicableSubjects.filter(
+    (s) => s.kelompok !== 'Umum' && s.kelompok !== 'Kejuruan'
+  );
 
   const studentAtt = attendance.find(
     (a) => a.studentId === student.id && a.semester === activeSemester
@@ -220,6 +223,22 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
               </td>
             </tr>
             {renderSubjectRows(kejuruanSubjects, umumSubjects.length + 1)}
+            {mulokSubjects.length > 0 && (
+              <>
+                <tr>
+                  <td
+                    colSpan={settings.tampilkanKKTP ? 5 : 4}
+                    className="border border-slate-300 bg-slate-100 py-1 px-2.5 text-[11px] font-bold text-[#0B2240]"
+                  >
+                    Kelompok Mata Pelajaran Muatan Lokal
+                  </td>
+                </tr>
+                {renderSubjectRows(
+                  mulokSubjects,
+                  umumSubjects.length + kejuruanSubjects.length + 1
+                )}
+              </>
+            )}
           </tbody>
         </table>
       </section>
