@@ -59,16 +59,11 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-const LOGO_SVG_INLINE = `
-<svg viewBox="0 0 64 64" width="54" height="54" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M32 4L56 12.5V30.5C56 44.8 45.8 55.9 32 60C18.2 55.9 8 44.8 8 30.5V12.5L32 4Z" fill="#0F2D54" stroke="#0284C7" stroke-width="2.5"/>
-  <path d="M32 9L51 15.8V30.2C51 41.8 42.8 50.9 32 54.5C21.2 50.9 13 41.8 13 30.2V15.8L32 9Z" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
-  <path d="M19 36.5C19 35.4 19.9 34.5 21 34.5H30.5C31.3 34.5 32 35.2 32 36V44.5C30.3 43.4 28.1 42.8 25.5 42.8H21C19.9 42.8 19 41.9 19 40.8V36.5Z" fill="#FFFFFF" fill-opacity="0.92"/>
-  <path d="M45 36.5C45 35.4 44.1 34.5 43 34.5H33.5C32.7 34.5 32 35.2 32 36V44.5C33.7 43.4 35.9 42.8 38.5 42.8H43C44.1 42.8 45 41.9 45 40.8V36.5Z" fill="#FFFFFF" fill-opacity="0.92"/>
-  <path d="M22 29L29 22.5L34 26.5L42 18" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M37 18H42V23" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="32" cy="16" r="2.2" fill="#38BDF8"/>
-</svg>
+const SCHOOL_LOGO_URL =
+  'https://gjcgqphszpdgbouhguht.supabase.co/storage/v1/object/public/school-assets/Logo%20BIC.png';
+
+const LOGO_HTML_INLINE = `
+<img src="${SCHOOL_LOGO_URL}" alt="Lambang SMK Bhakti Insan Cendekia" width="54" height="54" style="width:54px;height:54px;object-fit:contain;" />
 `;
 
 export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
@@ -91,7 +86,10 @@ export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
     ? subjects.filter((m) => m.tingkat.includes(schoolClass.tingkat))
     : subjects;
   const umumSubjects = applicableSubjects.filter((s) => s.kelompok === 'Umum');
-  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok !== 'Umum');
+  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok === 'Kejuruan');
+  const mulokSubjects = applicableSubjects.filter(
+    (s) => s.kelompok !== 'Umum' && s.kelompok !== 'Kejuruan'
+  );
 
   const sheetsHtml = students
     .map((student, idx) => {
@@ -137,7 +135,7 @@ export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
         <article class="rapor-page ${idx < students.length - 1 ? 'page-break' : ''}">
           <header class="kop">
             <div class="kop-left">
-              ${LOGO_SVG_INLINE}
+              ${LOGO_HTML_INLINE}
               <div>
                 <p class="kop-kicker">LAPORAN HASIL BELAJAR PESERTA DIDIK (${escapeHtml(settings.jenjang)})</p>
                 <h1>${escapeHtml(settings.namaSekolah)}</h1>
@@ -181,6 +179,12 @@ export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
                 ${renderRows(umumSubjects, 1)}
                 <tr class="group-row"><td colspan="${colCount}">Kelompok Mata Pelajaran Kejuruan (${escapeHtml(settings.programKeahlian)})</td></tr>
                 ${renderRows(kejuruanSubjects, umumSubjects.length + 1)}
+                ${
+                  mulokSubjects.length > 0
+                    ? `<tr class="group-row"><td colspan="${colCount}">Kelompok Mata Pelajaran Muatan Lokal</td></tr>
+                       ${renderRows(mulokSubjects, umumSubjects.length + kejuruanSubjects.length + 1)}`
+                    : ''
+                }
               </tbody>
             </table>
           </section>
@@ -495,7 +499,10 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
     ? subjects.filter((m) => m.tingkat.includes(schoolClass.tingkat))
     : subjects;
   const umumSubjects = applicableSubjects.filter((s) => s.kelompok === 'Umum');
-  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok !== 'Umum');
+  const kejuruanSubjects = applicableSubjects.filter((s) => s.kelompok === 'Kejuruan');
+  const mulokSubjects = applicableSubjects.filter(
+    (s) => s.kelompok !== 'Umum' && s.kelompok !== 'Kejuruan'
+  );
 
   students.forEach((student, sIdx) => {
     if (sIdx > 0) {
@@ -649,6 +656,18 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
     ]);
 
     pushSubjectRows(kejuruanSubjects, umumSubjects.length + 1);
+
+    if (mulokSubjects.length > 0) {
+      bodyRows.push([
+        {
+          content: 'Kelompok Mata Pelajaran Muatan Lokal',
+          colSpan: colSpanCount,
+          styles: { fillColor: softFill, textColor: navy, fontStyle: 'bold' },
+        },
+      ]);
+
+      pushSubjectRows(mulokSubjects, umumSubjects.length + kejuruanSubjects.length + 1);
+    }
 
     autoTable(doc, {
       startY: y,
@@ -943,7 +962,6 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
       ? students[0].nama.replace(/[^a-zA-Z0-9]+/g, '_')
       : `Kelas_${safeClass}`;
   const filename = `Rapor_${safeName}_Semester_${semester}.pdf`;
-
   doc.save(filename);
   return filename;
 }
