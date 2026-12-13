@@ -5,21 +5,18 @@ import { buildAutoDeskripsi, getPermissions } from '../utils/raporHelpers';
 
 interface DraftRow {
   studentId: string;
-  formatif: string;
   sumatifLingkup: string;
   sumatifAkhir: string;
   deskripsi: string;
 }
 
-function calcNilaiAkhir(f: string, sl: string, sa: string): number | null {
-  const nF = f === '' ? null : Number(f);
+function calcNilaiAkhir(sl: string, sa: string): number | null {
   const nSL = sl === '' ? null : Number(sl);
   const nSA = sa === '' ? null : Number(sa);
-  if (nF === null && nSL === null && nSA === null) return null;
-  const vF = nF ?? 0;
-  const vSL = nSL ?? vF;
-  const vSA = nSA ?? vF;
-  return Math.round(vF * 0.4 + vSL * 0.3 + vSA * 0.3);
+  if (nSL === null && nSA === null) return null;
+  if (nSL !== null && nSA === null) return Math.round(nSL);
+  if (nSL === null && nSA !== null) return Math.round(nSA);
+  return Math.round((nSL as number) * 0.6 + (nSA as number) * 0.4);
 }
 
 function getPredikat(score: number | null, kktp: number): { label: string; colorClass: string } {
@@ -134,7 +131,6 @@ export function GradesPage() {
         );
         nextDrafts[st.id] = {
           studentId: st.id,
-          formatif: rec?.formatif !== null && rec?.formatif !== undefined ? String(rec.formatif) : '',
           sumatifLingkup:
             rec?.sumatifLingkup !== null && rec?.sumatifLingkup !== undefined
               ? String(rec.sumatifLingkup)
@@ -162,7 +158,6 @@ export function GradesPage() {
       [studentId]: {
         ...(prev[studentId] ?? {
           studentId,
-          formatif: '',
           sumatifLingkup: '',
           sumatifAkhir: '',
           deskripsi: '',
@@ -179,7 +174,7 @@ export function GradesPage() {
       const next = { ...prev };
       Object.keys(next).forEach((stId) => {
         const row = next[stId];
-        const na = calcNilaiAkhir(row.formatif, row.sumatifLingkup, row.sumatifAkhir);
+        const na = calcNilaiAkhir(row.sumatifLingkup, row.sumatifAkhir);
         if (na !== null) {
           next[stId] = {
             ...row,
@@ -196,16 +191,15 @@ export function GradesPage() {
   const handleSaveAll = async () => {
     if (!activeSubject || !canEdit) return;
     const payload = Object.values(drafts).map((row) => {
-      const f = row.formatif === '' ? null : Number(row.formatif);
       const sl = row.sumatifLingkup === '' ? null : Number(row.sumatifLingkup);
       const sa = row.sumatifAkhir === '' ? null : Number(row.sumatifAkhir);
-      const na = calcNilaiAkhir(row.formatif, row.sumatifLingkup, row.sumatifAkhir);
+      const na = calcNilaiAkhir(row.sumatifLingkup, row.sumatifAkhir);
       return {
         studentId: row.studentId,
         subjectId: activeSubject.id,
         academicYearId: activeAcademicYearId,
         semester: activeSemester,
-        formatif: f,
+        formatif: null,
         sumatifLingkup: sl,
         sumatifAkhir: sa,
         nilaiAkhir: na,
@@ -280,7 +274,7 @@ export function GradesPage() {
                 KKTP: <strong className="font-mono text-slate-900">{activeSubject.kktp}</strong>
               </span>
               <span className="mx-2 text-slate-300">|</span>
-              <span>Bobot: Formatif 40% · Sumatif Lingkup 30% · SAS 30%</span>
+              <span>Acuan Nilai Rapor (PPA 2025): Sumatif Lingkup Materi 60% · SAS 40%</span>
             </div>
 
             {canEdit && (
@@ -319,18 +313,17 @@ export function GradesPage() {
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4 w-10">No</th>
                 <th className="py-3 px-4 min-w-[200px]">Siswa</th>
-                <th className="py-3 px-3 w-24 text-center">Formatif (40%)</th>
-                <th className="py-3 px-3 w-24 text-center">Sumatif LM (30%)</th>
-                <th className="py-3 px-3 w-24 text-center">SAS (30%)</th>
+                <th className="py-3 px-3 w-28 text-center">Sumatif LM (60%)</th>
+                <th className="py-3 px-3 w-28 text-center">SAS (40%)</th>
                 <th className="py-3 px-3 w-24 text-center">Nilai Akhir</th>
                 <th className="py-3 px-3 w-32">Ketercapaian</th>
-                <th className="py-3 px-4 min-w-[300px]">Deskripsi Capaian Kompetensi</th>
+                <th className="py-3 px-4 min-w-[320px]">Deskripsi Capaian Kompetensi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {!activeSubject || classStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                  <td colSpan={7} className="py-10 text-center text-slate-500">
                     {!activeSubject
                       ? 'Tidak ada mata pelajaran yang ditugaskan untuk Anda pada kelas ini.'
                       : 'Tidak ada siswa aktif pada kelas ini.'}
@@ -340,12 +333,11 @@ export function GradesPage() {
                 classStudents.map((st, idx) => {
                   const row = drafts[st.id] ?? {
                     studentId: st.id,
-                    formatif: '',
                     sumatifLingkup: '',
                     sumatifAkhir: '',
                     deskripsi: '',
                   };
-                  const nilaiAkhir = calcNilaiAkhir(row.formatif, row.sumatifLingkup, row.sumatifAkhir);
+                  const nilaiAkhir = calcNilaiAkhir(row.sumatifLingkup, row.sumatifAkhir);
                   const pred = getPredikat(nilaiAkhir, activeSubject?.kktp ?? 75);
 
                   return (
@@ -354,18 +346,6 @@ export function GradesPage() {
                       <td className="py-3 px-4 pt-3.5">
                         <p className="font-semibold text-slate-900">{st.nama}</p>
                         <p className="text-[11px] font-mono text-slate-500 tabular-nums">NIS: {st.nis}</p>
-                      </td>
-                      <td className="py-3 px-3">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          disabled={!canEdit}
-                          value={row.formatif}
-                          onChange={(e) => updateField(st.id, 'formatif', e.target.value)}
-                          placeholder="-"
-                          className="w-20 mx-auto block text-center py-1.5 px-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-600 disabled:bg-slate-50"
-                        />
                       </td>
                       <td className="py-3 px-3">
                         <input
@@ -420,3 +400,6 @@ export function GradesPage() {
     </div>
   );
 }
+```[cite: 34]
+
+Setelah di-**Commit changes**, halaman **Input Nilai** akan langsung menghitung nilai akhir murni dari asesmen sumatif tanpa mencampurkan nilai formatif.
