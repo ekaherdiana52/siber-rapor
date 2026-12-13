@@ -400,6 +400,3 @@ export function GradesPage() {
     </div>
   );
 }
-```[cite: 34]
-
-Setelah di-**Commit changes**, halaman **Input Nilai** akan langsung menghitung nilai akhir murni dari asesmen sumatif tanpa mencampurkan nilai formatif.
