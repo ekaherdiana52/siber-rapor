@@ -28,6 +28,13 @@ export interface RaporPrintPayload {
   semester: SemesterType;
 }
 
+export function formatStaffIdLabel(raw?: string | null): string {
+  const clean = (raw || '').trim();
+  if (!clean || clean === '-') return 'NIP. -';
+  if (/^(NIP|NUPTK|NUKS)\.?\s+/i.test(clean)) return clean;
+  return `NIP. ${clean}`;
+}
+
 export function formatTanggalIndonesia(iso: string): string {
   if (!iso) return '-';
   const parts = iso.split('-');
@@ -291,14 +298,14 @@ export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
             <p><strong>Kepala ${escapeHtml(settings.namaSekolah)}</strong></p>
             <div class="ttd-space"></div>
             <p class="ttd-name bold-navy">${escapeHtml(settings.namaKepalaSekolah)}</p>
-            <p class="mono sub-muted">NIP. ${escapeHtml(settings.nipKepalaSekolah)}</p>
+            <p class="mono sub-muted">${escapeHtml(formatStaffIdLabel(settings.nipKepalaSekolah))}</p>
           </div>
           <div class="right">
             <p>${escapeHtml(settings.kota)}, ${escapeHtml(formatTanggalIndonesia(settings.tanggalRapor))}</p>
             <p><strong>Wali Kelas ${escapeHtml(schoolClass?.namaKelas ?? '')}</strong></p>
             <div class="ttd-space"></div>
             <p class="ttd-name bold-navy">${escapeHtml(waliKelas?.nama ?? 'Wali Kelas')}</p>
-            <p class="mono sub-muted">NIP. ${escapeHtml(waliKelas?.nip ?? '-')}</p>
+            <p class="mono sub-muted">${escapeHtml(formatStaffIdLabel(waliKelas?.nip))}</p>
           </div>
         </footer>
       </article>`;
@@ -918,7 +925,7 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(...slateText);
-    doc.text(`NIP. ${settings.nipKepalaSekolah}`, colCenterX, sigY + 25, { align: 'center' });
+    doc.text(formatStaffIdLabel(settings.nipKepalaSekolah), colCenterX, sigY + 25, { align: 'center' });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
@@ -935,7 +942,7 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(...slateText);
-    doc.text(`NIP. ${waliKelas?.nip ?? '-'}`, colRightX, sigY + 25, { align: 'right' });
+    doc.text(formatStaffIdLabel(waliKelas?.nip), colRightX, sigY + 25, { align: 'right' });
   });
 
   const safeClass = (schoolClass?.namaKelas ?? 'Kelas').replace(/\s+/g, '_');
@@ -1112,8 +1119,8 @@ export function buildCoverAndIdentityHtml(payload: RaporPrintPayload): string {
             <p><strong>Kepala ${escapeHtml(settings.namaSekolah)}</strong></p>
             <div style="height:56px;"></div>
             <p class="sign-name">${escapeHtml(settings.namaKepalaSekolah)}</p>
-            <p class="mono" style="font-size:10px;color:#475569;">NIP. ${escapeHtml(
-              settings.nipKepalaSekolah
+            <p class="mono" style="font-size:10px;color:#475569;">${escapeHtml(
+              formatStaffIdLabel(settings.nipKepalaSekolah)
             )}</p>
           </div>
         </div>
