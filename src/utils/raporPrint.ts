@@ -947,6 +947,7 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
   doc.save(filename);
   return filename;
 }
+
 export function buildCoverAndIdentityHtml(payload: RaporPrintPayload): string {
   const { students, schoolClass, settings } = payload;
 
