@@ -947,3 +947,330 @@ export function generateAndDownloadRaporPdf(payload: RaporPrintPayload): string 
   doc.save(filename);
   return filename;
 }
+export function buildCoverAndIdentityHtml(payload: RaporPrintPayload): string {
+  const { students, schoolClass, settings } = payload;
+
+  const pagesHtml = students
+    .map((student, idx) => {
+      const jkText = student.jenisKelamin === 'L' ? 'Laki-laki' : 'Perempuan';
+      const isLast = idx === students.length - 1;
+
+      return `
+      <!-- HALAMAN 1: COVER SAMPUL DEPAN -->
+      <article class="cover-page page-break">
+        <div class="cover-border">
+          <div class="cover-top">
+            <p class="cover-kementerian">KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH</p>
+            <p class="cover-kementerian">REPUBLIK INDONESIA</p>
+            <h1 class="cover-title">RAPOR<br/>PESERTA DIDIK</h1>
+            <h2 class="cover-school">${escapeHtml(settings.namaSekolah.toUpperCase())}</h2>
+            <p class="cover-program">Program Keahlian: ${escapeHtml(
+              schoolClass?.programKeahlian ?? settings.programKeahlian
+            )}</p>
+          </div>
+
+          <div class="cover-logo-wrap">
+            <img src="${SCHOOL_LOGO_URL}" alt="Logo Sekolah" width="135" height="135" style="width:135px;height:135px;object-fit:contain;" />
+          </div>
+
+          <div class="cover-student-box">
+            <p class="cover-box-label">Nama Peserta Didik :</p>
+            <div class="cover-box-field">${escapeHtml(student.nama.toUpperCase())}</div>
+
+            <p class="cover-box-label" style="margin-top:16px;">NIS / NISN :</p>
+            <div class="cover-box-field mono">${escapeHtml(student.nis)} / ${escapeHtml(
+        student.nisn
+      )}</div>
+          </div>
+
+          <div class="cover-bottom">
+            <p class="cover-npsn">NPSN : ${escapeHtml(settings.npsn)}</p>
+            <p class="cover-address">${escapeHtml(settings.alamatSekolah)}</p>
+            <p class="cover-year">Tahun Pelajaran ${escapeHtml(settings.tahunPelajaran)}</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- HALAMAN 2: IDENTITAS LENGKAP PESERTA DIDIK -->
+      <article class="identity-page ${!isLast ? 'page-break' : ''}">
+        <h2 class="id-doc-title">KETERANGAN TENTANG DIRI PESERTA DIDIK</h2>
+
+        <table class="id-table">
+          <tbody>
+            <tr>
+              <td class="num">1.</td>
+              <td class="lbl">Nama Peserta Didik (Lengkap)</td>
+              <td class="sep">:</td>
+              <td><strong>${escapeHtml(student.nama.toUpperCase())}</strong></td>
+            </tr>
+            <tr>
+              <td class="num">2.</td>
+              <td class="lbl">Nomor Induk Siswa / NISN</td>
+              <td class="sep">:</td>
+              <td class="mono">${escapeHtml(student.nis)} / ${escapeHtml(student.nisn)}</td>
+            </tr>
+            <tr>
+              <td class="num">3.</td>
+              <td class="lbl">Tempat, Tanggal Lahir</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.tempatLahir)}, ${escapeHtml(
+        formatTanggalIndonesia(student.tanggalLahir)
+      )}</td>
+            </tr>
+            <tr>
+              <td class="num">4.</td>
+              <td class="lbl">Jenis Kelamin</td>
+              <td class="sep">:</td>
+              <td>${jkText}</td>
+            </tr>
+            <tr>
+              <td class="num">5.</td>
+              <td class="lbl">Agama</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.agama || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">6.</td>
+              <td class="lbl">Alamat Peserta Didik</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.alamat || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">7.</td>
+              <td class="lbl">Nomor Telepon Rumah / HP</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.teleponOrtu || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">8.</td>
+              <td class="lbl">Sekolah Asal (SMP / MTs)</td>
+              <td class="sep">:</td>
+              <td>........................................................................</td>
+            </tr>
+            <tr>
+              <td class="num">9.</td>
+              <td class="lbl">Diterima di Sekolah Ini</td>
+              <td class="sep"></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td class="lbl" style="padding-left:14px;">a. Di Kelas</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(schoolClass?.namaKelas ?? '-')}</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td class="lbl" style="padding-left:14px;">b. Pada Tanggal</td>
+              <td class="sep">:</td>
+              <td>........................................................................</td>
+            </tr>
+            <tr>
+              <td class="num">10.</td>
+              <td class="lbl">Nama Orang Tua / Wali</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.namaOrtu || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">11.</td>
+              <td class="lbl">Alamat Orang Tua / Wali</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.alamat || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">12.</td>
+              <td class="lbl">Nomor Telepon Orang Tua / Wali</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(student.teleponOrtu || '-')}</td>
+            </tr>
+            <tr>
+              <td class="num">13.</td>
+              <td class="lbl">Pekerjaan Orang Tua / Wali</td>
+              <td class="sep">:</td>
+              <td>........................................................................</td>
+            </tr>
+            <tr>
+              <td class="num">14.</td>
+              <td class="lbl">Program Keahlian / Fase</td>
+              <td class="sep">:</td>
+              <td>${escapeHtml(
+                schoolClass?.programKeahlian ?? settings.programKeahlian
+              )} (${schoolClass?.tingkat === 'X' ? 'Fase E' : 'Fase F'})</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="id-footer">
+          <div class="pas-foto-box">
+            <span>Pas Foto<br/>3 x 4 cm</span>
+          </div>
+          <div class="kepsek-sign">
+            <p>${escapeHtml(settings.kota)}, ${escapeHtml(
+        formatTanggalIndonesia(settings.tanggalRapor)
+      )}</p>
+            <p><strong>Kepala ${escapeHtml(settings.namaSekolah)}</strong></p>
+            <div style="height:56px;"></div>
+            <p class="sign-name">${escapeHtml(settings.namaKepalaSekolah)}</p>
+            <p class="mono" style="font-size:10px;color:#475569;">NIP. ${escapeHtml(
+              settings.nipKepalaSekolah
+            )}</p>
+          </div>
+        </div>
+      </article>`;
+    })
+    .join('');
+
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>Cover &amp; Identitas Rapor - ${escapeHtml(settings.namaSekolah)}</title>
+<style>
+  @page { size: A4 portrait; margin: 0 !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+    background: #e2e8f0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .toolbar {
+    max-width: 210mm;
+    margin: 0 auto 14px auto;
+    background: #0b2240;
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .toolbar button {
+    background: #0284c7;
+    color: #ffffff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .cover-page, .identity-page {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto 20px auto;
+    background: #ffffff;
+    padding: 16mm 18mm;
+    border: 1px solid #cbd5e1;
+  }
+  .cover-border {
+    width: 100%;
+    height: 265mm;
+    border: 3px double #0b2240;
+    padding: 18mm 14mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+  }
+  .cover-kementerian { margin: 2px 0; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #0b2240; }
+  .cover-title { margin: 22px 0 10px 0; font-size: 26px; font-weight: 800; letter-spacing: 1.5px; color: #0b2240; line-height: 1.25; }
+  .cover-school { margin: 6px 0; font-size: 17px; font-weight: 700; color: #0369a1; }
+  .cover-program { margin: 4px 0; font-size: 12px; font-weight: 600; color: #334155; }
+  .cover-logo-wrap { margin: 16px 0; }
+  .cover-student-box { width: 85%; max-width: 140mm; }
+  .cover-box-label { margin: 0 0 6px 0; font-size: 12px; font-weight: 600; color: #334155; }
+  .cover-box-field {
+    border: 1.5px solid #0b2240;
+    border-radius: 6px;
+    padding: 11px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0b2240;
+    background: #f8fafc;
+  }
+  .cover-bottom p { margin: 3px 0; }
+  .cover-npsn { font-size: 12px; font-weight: 700; color: #0b2240; }
+  .cover-address { font-size: 11px; color: #475569; }
+  .cover-year { margin-top: 8px !important; font-size: 13px; font-weight: 700; color: #0b2240; }
+
+  .id-doc-title {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0b2240;
+    letter-spacing: 0.5px;
+    margin: 4mm 0 10mm 0;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #0b2240;
+  }
+  .id-table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.65; }
+  .id-table td { padding: 5px 4px; vertical-align: top; }
+  .id-table td.num { width: 28px; }
+  .id-table td.lbl { width: 220px; color: #334155; }
+  .id-table td.sep { width: 14px; text-align: center; }
+  .id-footer {
+    margin-top: 18mm;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 24mm;
+    padding-right: 8mm;
+  }
+  .pas-foto-box {
+    width: 30mm;
+    height: 40mm;
+    border: 1.5px solid #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 10.5px;
+    color: #64748b;
+  }
+  .kepsek-sign { font-size: 12px; }
+  .kepsek-sign p { margin: 2px 0; }
+  .sign-name { font-weight: 700; color: #0b2240; text-decoration: underline; text-underline-offset: 3px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .page-break { break-after: page; page-break-after: always; }
+
+  @media print {
+    body { background: #ffffff; padding: 0; margin: 0; }
+    .toolbar { display: none !important; }
+    .cover-page, .identity-page {
+      width: 100%;
+      margin: 0;
+      border: none;
+      padding: 15mm 16mm;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>Cover &amp; Identitas Rapor (${students.length} Siswa &middot; ${students.length * 2} Halaman A4)</span>
+    <button type="button" onclick="window.print()">Cetak Cover &amp; Identitas</button>
+  </div>
+  ${pagesHtml}
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        try { window.focus(); window.print(); } catch (e) {}
+      }, 250);
+    });
+  </script>
+</body>
+</html>`;
+}
+
+export function openCoverPrintTab(payload: RaporPrintPayload): void {
+  const html = buildCoverAndIdentityHtml(payload);
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  window.open(blobUrl, '_blank', 'noopener,noreferrer');
+}
