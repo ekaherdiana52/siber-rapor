@@ -134,6 +134,7 @@
     margin: 0 !important;
   }
 
+  html,
   body {
     margin: 0 !important;
     padding: 0 !important;
@@ -149,5 +150,7 @@
     border-radius: 0 !important;
     padding: 14mm 16mm !important;
     margin: 0 !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 }
