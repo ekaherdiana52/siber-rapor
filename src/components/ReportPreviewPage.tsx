@@ -23,6 +23,7 @@ import {
   Teacher,
 } from '../types/rapor';
 import {
+  formatStaffIdLabel,
   formatTanggalIndonesia,
   generateAndDownloadRaporPdf,
   openCoverPrintTab,
