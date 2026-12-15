@@ -1,49 +1,69 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
+  BookOpen,
   Download,
   ExternalLink,
-  Eye,
-  Maximize2,
-  Minimize2,
+  FileText,
   Printer,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { useRapor } from '../context/RaporContext';
-import { SchoolClass, Student, Subject } from '../types/rapor';
+import {
+  AttendanceRecord,
+  CocurricularRecord,
+  ExtracurricularRecord,
+  GradeRecord,
+  HomeroomNoteRecord,
+  ReportSettings,
+  SchoolClass,
+  SemesterType,
+  Student,
+  Subject,
+  Teacher,
+} from '../types/rapor';
 import {
   formatTanggalIndonesia,
   generateAndDownloadRaporPdf,
+  openCoverPrintTab,
   openPrintBlobTab,
   RaporPrintPayload,
 } from '../utils/raporPrint';
-import { SchoolLogo } from './SchoolLogo';
+
+const SCHOOL_LOGO_URL =
+  'https://gjcgqphszpdgbouhguht.supabase.co/storage/v1/object/public/school-assets/Logo%20BIC.png';
 
 interface RaporDocumentProps {
   student: Student;
   schoolClass?: SchoolClass;
-  hasPageBreakAfter: boolean;
+  waliKelas?: Teacher;
+  subjects: Subject[];
+  grades: GradeRecord[];
+  attendance: AttendanceRecord[];
+  cocurriculars: CocurricularRecord[];
+  extracurriculars: ExtracurricularRecord[];
+  homeroomNotes: HomeroomNoteRecord[];
+  settings: ReportSettings;
+  semester: SemesterType;
+  isLast?: boolean;
 }
 
-function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumentProps) {
-  const {
-    teachers,
-    subjects,
-    grades,
-    attendance,
-    cocurriculars,
-    extracurriculars,
-    homeroomNotes,
-    settings,
-    activeSemester,
-  } = useRapor();
-
-  const waliKelas = teachers.find((t) => t.id === schoolClass?.waliKelasId);
-
+function RaporDocument({
+  student,
+  schoolClass,
+  waliKelas,
+  subjects,
+  grades,
+  attendance,
+  cocurriculars,
+  extracurriculars,
+  homeroomNotes,
+  settings,
+  semester,
+  isLast = true,
+}: RaporDocumentProps) {
   const applicableSubjects = useMemo(() => {
-    if (!schoolClass) return [];
+    if (!schoolClass) return subjects;
     return subjects.filter((m) => m.tingkat.includes(schoolClass.tingkat));
   }, [subjects, schoolClass]);
 
@@ -54,148 +74,159 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
   );
 
   const studentAtt = attendance.find(
-    (a) => a.studentId === student.id && a.semester === activeSemester
+    (a) => a.studentId === student.id && a.semester === semester
   );
   const studentCoc = cocurriculars.find(
-    (c) => c.studentId === student.id && c.semester === activeSemester
+    (c) => c.studentId === student.id && c.semester === semester
   );
   const studentExts = extracurriculars.filter(
-    (e) => e.studentId === student.id && e.semester === activeSemester
+    (e) => e.studentId === student.id && e.semester === semester
   );
   const studentNote = homeroomNotes.find(
-    (n) => n.studentId === student.id && n.semester === activeSemester
+    (n) => n.studentId === student.id && n.semester === semester
   );
 
-  const getGradeFor = (subjectId: string) =>
-    grades.find(
-      (g) =>
-        g.studentId === student.id &&
-        g.subjectId === subjectId &&
-        g.semester === activeSemester
-    );
-
-  const renderSubjectRows = (list: Subject[], startNum: number) =>
-    list.map((sub, i) => {
-      const gr = getGradeFor(sub.id);
+  const renderSubjectRows = (list: Subject[], startNo: number) =>
+    list.map((sub, idx) => {
+      const gr = grades.find(
+        (g) =>
+          g.studentId === student.id && g.subjectId === sub.id && g.semester === semester
+      );
       return (
         <tr key={sub.id} className="align-top">
-          <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] tabular-nums">
-            {startNum + i}
+          <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] text-slate-600">
+            {startNo + idx}
           </td>
-          <td className="border border-slate-300 py-1.5 px-2.5 text-[11px] font-medium text-slate-900">
+          <td className="border border-slate-300 py-1.5 px-2.5 text-[11px] font-semibold text-slate-800">
             {sub.nama}
           </td>
           {settings.tampilkanKKTP && (
-            <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] tabular-nums text-slate-700">
+            <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] text-slate-600">
               {sub.kktp}
             </td>
           )}
-          <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] font-bold text-[#0B2240] tabular-nums">
+          <td className="border border-slate-300 py-1.5 px-2 text-center font-mono text-[11px] font-bold text-[#0B2240]">
             {gr?.nilaiAkhir !== null && gr?.nilaiAkhir !== undefined ? gr.nilaiAkhir : '-'}
           </td>
-          <td className="border border-slate-300 py-1.5 px-2.5 text-[10.5px] text-slate-700 leading-snug">
+          <td className="border border-slate-300 py-1.5 px-2.5 text-[11px] text-slate-700 leading-relaxed">
             {gr?.deskripsi || 'Capaian kompetensi belum diinput pada semester ini.'}
           </td>
         </tr>
       );
     });
 
+  const colSpanCount = settings.tampilkanKKTP ? 5 : 4;
+
   return (
     <article
-      className={`print-only-container rapor-sheet-screen bg-white border border-slate-300 rounded-xl shadow-xs mx-auto p-6 sm:p-9 text-slate-900 ${
-        hasPageBreakAfter ? 'print-page-break' : ''
+      className={`bg-white border border-slate-300 shadow-sm rounded-lg p-7 sm:p-10 max-w-[210mm] mx-auto text-slate-900 print-only-container ${
+        !isLast ? 'print:break-after-page mb-8 print:mb-0' : ''
       }`}
     >
-      <header className="border-b-2 border-[#0B2240] pb-3.5 flex items-center justify-between gap-4">
+      {/* Header Kop Resmi Sekolah */}
+      <header className="flex items-center justify-between gap-4 border-b-2 border-[#0B2240] pb-3.5">
         <div className="flex items-center gap-3.5">
-          <SchoolLogo className="w-14 h-14 shrink-0" variant="color" />
+          <img
+            src={SCHOOL_LOGO_URL}
+            alt="Lambang SMK Bhakti Insan Cendekia"
+            className="w-14 h-14 object-contain shrink-0"
+          />
           <div>
-            <p className="text-[10.5px] font-semibold tracking-wide text-sky-800">
-              LAPORAN HASIL BELAJAR PESERTA DIDIK ({settings.jenjang})
+            <p className="text-[10px] font-bold tracking-wider uppercase text-sky-700">
+              Laporan Hasil Belajar Peserta Didik ({settings.jenjang})
             </p>
-            <h2 className="text-lg sm:text-xl font-bold text-[#0B2240] tracking-tight leading-tight">
+            <h1 className="text-lg font-extrabold text-[#0B2240] tracking-tight leading-snug">
               {settings.namaSekolah}
-            </h2>
-            <p className="text-[11px] text-slate-600 mt-0.5">{settings.alamatSekolah}</p>
+            </h1>
+            <p className="text-[11px] text-slate-600">{settings.alamatSekolah}</p>
             <p className="text-[10.5px] text-slate-500 mt-0.5">
-              NPSN: <span className="font-mono">{settings.npsn}</span> · {settings.kurikulum}
+              NPSN: <span className="font-mono font-semibold">{settings.npsn}</span> ·{' '}
+              {settings.kurikulum}
             </p>
           </div>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[11px] font-semibold text-[#0B2240]">
+          <p className="text-xs font-bold text-[#0B2240]">
             Tahun Pelajaran {settings.tahunPelajaran}
           </p>
-          <p className="text-[11px] text-slate-600 mt-0.5">Semester {activeSemester}</p>
+          <p className="text-[11px] text-slate-600 mt-0.5">Semester {semester}</p>
         </div>
       </header>
 
-      <section className="mt-4 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 gap-y-1 text-[11px] bg-slate-50/70 border border-slate-300 rounded-md p-3 print-break-inside-avoid">
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Nama Peserta Didik</span>
-          <span>:</span>
-          <span className="font-bold text-[#0B2240]">{student.nama}</span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Kelas / Rombel</span>
-          <span>:</span>
-          <span className="font-semibold">{schoolClass?.namaKelas ?? '-'}</span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">NIS / NISN</span>
-          <span>:</span>
-          <span className="font-mono tabular-nums">
-            {student.nis} / {student.nisn}
-          </span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Program Keahlian</span>
-          <span>:</span>
-          <span className="font-medium">
-            {schoolClass?.programKeahlian ?? settings.programKeahlian}
-          </span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Tempat, Tgl Lahir</span>
-          <span>:</span>
-          <span>
-            {student.tempatLahir}, {formatTanggalIndonesia(student.tanggalLahir)}
-          </span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Semester / Tahun</span>
-          <span>:</span>
-          <span>
-            {activeSemester} / {settings.tahunPelajaran}
-          </span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Nama Orang Tua/Wali</span>
-          <span>:</span>
-          <span>{student.namaOrtu}</span>
-        </div>
-        <div className="grid grid-cols-[122px_10px_1fr]">
-          <span className="text-slate-600">Fase Kurikulum</span>
-          <span>:</span>
-          <span>{schoolClass?.tingkat === 'X' ? 'Fase E' : 'Fase F'}</span>
+      {/* Identitas Peserta Didik */}
+      <section className="mt-4 bg-slate-50 border border-slate-300 rounded-md p-3.5 text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Nama Peserta Didik</span>
+            <span>:</span>
+            <span className="font-bold text-[#0B2240]">{student.nama}</span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Kelas / Rombel</span>
+            <span>:</span>
+            <span className="font-bold text-slate-800">{schoolClass?.namaKelas ?? '-'}</span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">NIS / NISN</span>
+            <span>:</span>
+            <span className="font-mono text-slate-800">
+              {student.nis} / {student.nisn}
+            </span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Program Keahlian</span>
+            <span>:</span>
+            <span className="text-slate-800">
+              {schoolClass?.programKeahlian ?? settings.programKeahlian}
+            </span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Tempat, Tgl Lahir</span>
+            <span>:</span>
+            <span className="text-slate-800">
+              {student.tempatLahir}, {formatTanggalIndonesia(student.tanggalLahir)}
+            </span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Semester / Tahun</span>
+            <span>:</span>
+            <span className="text-slate-800">
+              {semester} / {settings.tahunPelajaran}
+            </span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Nama Orang Tua/Wali</span>
+            <span>:</span>
+            <span className="text-slate-800">{student.namaOrtu}</span>
+          </div>
+          <div className="grid grid-cols-[125px_8px_1fr]">
+            <span className="text-slate-600">Fase Kurikulum</span>
+            <span>:</span>
+            <span className="text-slate-800">
+              {schoolClass?.tingkat === 'X' ? 'Fase E' : 'Fase F'}
+            </span>
+          </div>
         </div>
       </section>
 
+      {/* A. Nilai Akademik */}
       <section className="mt-4">
         <h3 className="text-xs font-bold text-[#0B2240] mb-1.5">
           A. Nilai dan Capaian Kompetensi Mata Pelajaran
         </h3>
-        <table className="rapor-table w-full border-collapse border border-slate-300">
+        <table className="rapor-table w-full border-collapse border border-slate-300 text-[11px]">
           <thead>
-            <tr className="bg-[#0B2240] text-white text-[11px]">
-              <th className="border border-slate-300 py-1.5 px-2 w-9 text-center">No</th>
-              <th className="border border-slate-300 py-1.5 px-2.5 text-left w-48">
+            <tr className="bg-[#0B2240] text-white">
+              <th className="border border-slate-300 py-1.5 px-2 text-center w-9">No</th>
+              <th className="border border-slate-300 py-1.5 px-2.5 text-left w-44">
                 Mata Pelajaran
               </th>
               {settings.tampilkanKKTP && (
-                <th className="border border-slate-300 py-1.5 px-2 w-14 text-center">KKTP</th>
+                <th className="border border-slate-300 py-1.5 px-2 text-center w-12">KKTP</th>
               )}
-              <th className="border border-slate-300 py-1.5 px-2 w-16 text-center">Nilai Akhir</th>
+              <th className="border border-slate-300 py-1.5 px-2 text-center w-16">
+                Nilai Akhir
+              </th>
               <th className="border border-slate-300 py-1.5 px-2.5 text-left">
                 Capaian Kompetensi
               </th>
@@ -204,28 +235,30 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
           <tbody>
             <tr>
               <td
-                colSpan={settings.tampilkanKKTP ? 5 : 4}
-                className="border border-slate-300 bg-slate-100 py-1 px-2.5 text-[11px] font-bold text-[#0B2240]"
+                colSpan={colSpanCount}
+                className="border border-slate-300 bg-slate-100 py-1 px-2.5 font-bold text-[#0B2240]"
               >
                 Kelompok Mata Pelajaran Umum
               </td>
             </tr>
             {renderSubjectRows(umumSubjects, 1)}
+
             <tr>
               <td
-                colSpan={settings.tampilkanKKTP ? 5 : 4}
-                className="border border-slate-300 bg-slate-100 py-1 px-2.5 text-[11px] font-bold text-[#0B2240]"
+                colSpan={colSpanCount}
+                className="border border-slate-300 bg-slate-100 py-1 px-2.5 font-bold text-[#0B2240]"
               >
                 Kelompok Mata Pelajaran Kejuruan ({settings.programKeahlian})
               </td>
             </tr>
             {renderSubjectRows(kejuruanSubjects, umumSubjects.length + 1)}
+
             {mulokSubjects.length > 0 && (
               <>
                 <tr>
                   <td
-                    colSpan={settings.tampilkanKKTP ? 5 : 4}
-                    className="border border-slate-300 bg-slate-100 py-1 px-2.5 text-[11px] font-bold text-[#0B2240]"
+                    colSpan={colSpanCount}
+                    className="border border-slate-300 bg-slate-100 py-1 px-2.5 font-bold text-[#0B2240]"
                   >
                     Kelompok Mata Pelajaran Muatan Lokal
                   </td>
@@ -240,14 +273,15 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
         </table>
       </section>
 
+      {/* B. Kokurikuler */}
       {settings.tampilkanKokurikuler && (
         <section className="mt-4 print-break-inside-avoid">
           <h3 className="text-xs font-bold text-[#0B2240] mb-1.5">B. Kokurikuler</h3>
           <table className="rapor-table w-full border-collapse border border-slate-300 text-[11px]">
             <thead>
               <tr className="bg-slate-100 text-[#0B2240]">
-                <th className="border border-slate-300 py-1.5 px-2.5 text-left w-60">
-                  Tema & Dimensi Profil Lulusan
+                <th className="border border-slate-300 py-1.5 px-2.5 text-left w-56">
+                  Tema &amp; Dimensi Profil Lulusan
                 </th>
                 <th className="border border-slate-300 py-1.5 px-2.5 text-left">
                   Deskripsi Capaian Kokurikuler
@@ -256,17 +290,19 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
             </thead>
             <tbody>
               <tr className="align-top">
-                <td className="border border-slate-300 py-2 px-2.5">
-                  <p className="font-semibold text-slate-900">
+                <td className="border border-slate-300 py-1.5 px-2.5">
+                  <p className="font-bold text-slate-800">
                     {studentCoc?.temaProjek ??
                       'Kewirausahaan Digital: Membangun Toko Daring Berkelanjutan'}
                   </p>
-                  <p className="text-[10.5px] text-slate-600 mt-0.5">
-                    Dimensi: {studentCoc?.dimensi ?? 'Kreativitas, Kolaborasi, dan Penalaran Kritis'}
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    Dimensi:{' '}
+                    {studentCoc?.dimensi ?? 'Kreativitas, Kolaborasi, dan Penalaran Kritis'}
                   </p>
                 </td>
-                <td className="border border-slate-300 py-2 px-2.5 text-[10.5px] text-slate-700 leading-snug">
-                  {studentCoc?.catatan ?? 'Deskripsi capaian kokurikuler belum diisi pada semester ini.'}
+                <td className="border border-slate-300 py-1.5 px-2.5 text-slate-700 leading-relaxed">
+                  {studentCoc?.catatan ??
+                    'Deskripsi capaian kokurikuler belum diisi pada semester ini.'}
                 </td>
               </tr>
             </tbody>
@@ -274,17 +310,20 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
         </section>
       )}
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-4 print-break-inside-avoid">
+      {/* C & D: Ekstrakurikuler dan Ketidakhadiran */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-4 print-break-inside-avoid">
         {settings.tampilkanEkstrakurikuler && (
-          <section className="md:col-span-7 print:col-span-7">
+          <section className="md:col-span-7">
             <h3 className="text-xs font-bold text-[#0B2240] mb-1.5">C. Ekstrakurikuler</h3>
             <table className="rapor-table w-full border-collapse border border-slate-300 text-[11px]">
               <thead>
                 <tr className="bg-slate-100 text-[#0B2240]">
-                  <th className="border border-slate-300 py-1.5 px-2 w-8 text-center">No</th>
-                  <th className="border border-slate-300 py-1.5 px-2 text-left">Kegiatan</th>
-                  <th className="border border-slate-300 py-1.5 px-2 w-24 text-center">Predikat</th>
-                  <th className="border border-slate-300 py-1.5 px-2 text-left">Keterangan</th>
+                  <th className="border border-slate-300 py-1.5 px-2 text-center w-8">No</th>
+                  <th className="border border-slate-300 py-1.5 px-2.5 text-left">Kegiatan</th>
+                  <th className="border border-slate-300 py-1.5 px-2 text-center w-20">
+                    Predikat
+                  </th>
+                  <th className="border border-slate-300 py-1.5 px-2.5 text-left">Keterangan</th>
                 </tr>
               </thead>
               <tbody>
@@ -303,13 +342,13 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
                       <td className="border border-slate-300 py-1.5 px-2 text-center font-mono">
                         {idx + 1}
                       </td>
-                      <td className="border border-slate-300 py-1.5 px-2 font-medium">
+                      <td className="border border-slate-300 py-1.5 px-2.5 font-semibold text-slate-800">
                         {ek.namaKegiatan}
                       </td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center font-semibold">
+                      <td className="border border-slate-300 py-1.5 px-2 text-center font-bold text-[#0B2240]">
                         {ek.predikat}
                       </td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-[10.5px] text-slate-700">
+                      <td className="border border-slate-300 py-1.5 px-2.5 text-slate-700">
                         {ek.keterangan}
                       </td>
                     </tr>
@@ -320,13 +359,7 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
           </section>
         )}
 
-        <section
-          className={
-            settings.tampilkanEkstrakurikuler
-              ? 'md:col-span-5 print:col-span-5'
-              : 'md:col-span-12 print:col-span-12'
-          }
-        >
+        <section className={settings.tampilkanEkstrakurikuler ? 'md:col-span-5' : 'md:col-span-12'}>
           <h3 className="text-xs font-bold text-[#0B2240] mb-1.5">
             {settings.tampilkanEkstrakurikuler ? 'D.' : 'C.'} Ketidakhadiran
           </h3>
@@ -357,34 +390,38 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
         </section>
       </div>
 
+      {/* E. Catatan Wali Kelas */}
       <section className="mt-4 print-break-inside-avoid">
         <h3 className="text-xs font-bold text-[#0B2240] mb-1.5">
           {settings.tampilkanEkstrakurikuler ? 'E.' : 'D.'} Catatan Wali Kelas
         </h3>
-        <div className="border border-slate-300 rounded-md p-3 text-[11px] text-slate-800 leading-relaxed min-h-[54px]">
+        <div className="border border-slate-300 rounded p-3 text-[11px] text-slate-700 min-h-[52px]">
           <p>
             {studentNote?.catatan ||
               'Terus tingkatkan semangat belajar, kedisiplinan, dan penguasaan kompetensi Bisnis Daring dan Pemasaran.'}
           </p>
           {studentNote && studentNote.keputusanKenaikan !== 'Dalam Proses' && (
-            <p className="mt-1.5 pt-1.5 border-t border-slate-200 font-semibold text-[#0B2240]">
+            <p className="mt-1.5 pt-1.5 border-t border-slate-200 font-bold text-[#0B2240]">
               Keputusan Semester: {studentNote.keputusanKenaikan}
             </p>
           )}
         </div>
       </section>
 
-      <footer className="mt-7 grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-6 text-[11px] text-slate-800 print-break-inside-avoid">
-        <div className="text-center sm:text-left print:text-left">
-          <p>Mengetahui,</p>
-          <p className="font-semibold">Orang Tua / Wali</p>
+      {/* Tanda Tangan */}
+      <footer className="grid grid-cols-3 gap-6 mt-7 text-[11px] print-break-inside-avoid">
+        <div>
+          <p className="text-slate-600">Mengetahui,</p>
+          <p className="font-semibold text-slate-800">Orang Tua / Wali</p>
           <div className="h-14" />
-          <p className="font-semibold underline underline-offset-4">{student.namaOrtu}</p>
+          <p className="font-bold text-slate-900 underline underline-offset-4">
+            {student.namaOrtu}
+          </p>
         </div>
 
         <div className="text-center">
-          <p>Mengetahui,</p>
-          <p className="font-semibold">Kepala {settings.namaSekolah}</p>
+          <p className="text-slate-600">Mengetahui,</p>
+          <p className="font-semibold text-slate-800">Kepala {settings.namaSekolah}</p>
           <div className="h-14" />
           <p className="font-bold text-[#0B2240] underline underline-offset-4">
             {settings.namaKepalaSekolah}
@@ -394,11 +431,13 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
           </p>
         </div>
 
-        <div className="text-center sm:text-right print:text-right">
-          <p>
+        <div className="text-right">
+          <p className="text-slate-600">
             {settings.kota}, {formatTanggalIndonesia(settings.tanggalRapor)}
           </p>
-          <p className="font-semibold">Wali Kelas {schoolClass?.namaKelas}</p>
+          <p className="font-semibold text-slate-800">
+            Wali Kelas {schoolClass?.namaKelas ?? ''}
+          </p>
           <div className="h-14" />
           <p className="font-bold text-[#0B2240] underline underline-offset-4">
             {waliKelas?.nama ?? 'Wali Kelas'}
@@ -408,7 +447,7 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
           </p>
         </div>
       </footer>
-          </article>
+    </article>
   );
 }
 
@@ -426,7 +465,7 @@ export function ReportPreviewPage() {
     homeroomNotes,
     settings,
     activeSemester,
-    logActivity,
+    addLog,
     showToast,
   } = useRapor();
 
@@ -437,50 +476,32 @@ export function ReportPreviewPage() {
     return classes;
   }, [classes, currentUser]);
 
-  const [selectedKelasId, setSelectedKelasId] = useState<string>(availableClasses[0]?.id ?? '');
-
-  useEffect(() => {
-    if (
-      availableClasses.length > 0 &&
-      !availableClasses.some((c) => c.id === selectedKelasId)
-    ) {
-      setSelectedKelasId(availableClasses[0].id);
-    }
-  }, [availableClasses, selectedKelasId]);
-
+  const [selectedClassId, setSelectedClassId] = useState<string>(availableClasses[0]?.id ?? '');
   const classStudents = useMemo(
-    () => students.filter((s) => s.kelasId === selectedKelasId && s.status === 'Aktif'),
-    [students, selectedKelasId]
+    () => students.filter((s) => s.kelasId === selectedClassId),
+    [students, selectedClassId]
   );
 
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(classStudents[0]?.id ?? '');
-  const [printScope, setPrintScope] = useState<'single' | 'class'>('single');
-  const [fullscreenMode, setFullscreenMode] = useState(false);
-  const [printNotice, setPrintNotice] = useState<{
-    type: 'warning' | 'error';
-    message: string;
-    blobUrl?: string;
-  } | null>(null);
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [printAllClass, setPrintAllClass] = useState<boolean>(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (classStudents.length > 0 && !classStudents.some((s) => s.id === selectedStudentId)) {
-      setSelectedStudentId(classStudents[0].id);
-    }
+  const activeStudent = useMemo(() => {
+    if (classStudents.length === 0) return undefined;
+    return classStudents.find((s) => s.id === selectedStudentId) ?? classStudents[0];
   }, [classStudents, selectedStudentId]);
 
-  const activeClass = availableClasses.find((c) => c.id === selectedKelasId);
-  const activeStudent = students.find((s) => s.id === selectedStudentId) ?? classStudents[0];
-  const currentIndex = classStudents.findIndex((s) => s.id === activeStudent?.id);
+  const selectedClass = classes.find((c) => c.id === selectedClassId);
+  const waliKelas = teachers.find((t) => t.id === selectedClass?.waliKelasId);
 
-  const studentsToRender = useMemo(() => {
-    if (printScope === 'class') return classStudents;
+  const targetStudents = useMemo(() => {
+    if (printAllClass) return classStudents;
     return activeStudent ? [activeStudent] : [];
-  }, [printScope, classStudents, activeStudent]);
+  }, [printAllClass, classStudents, activeStudent]);
 
   const buildPayload = (): RaporPrintPayload => ({
-    students: studentsToRender,
-    schoolClass: activeClass,
+    students: targetStudents,
+    schoolClass: selectedClass,
     teachers,
     subjects,
     grades,
@@ -492,352 +513,168 @@ export function ReportPreviewPage() {
     semester: activeSemester,
   });
 
-  const handlePrevStudent = () => {
-    if (currentIndex > 0) {
-      setSelectedStudentId(classStudents[currentIndex - 1].id);
+  const handleDirectPrint = () => {
+    if (targetStudents.length === 0) return;
+    addLog(
+      'Rapor',
+      printAllClass
+        ? `Mencetak rapor satu kelas (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
+        : `Mencetak rapor siswa ${activeStudent?.nama} (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
+    );
+    window.print();
+  };
+
+  const handleOpenPrintTab = () => {
+    if (targetStudents.length === 0) return;
+    const res = openPrintBlobTab(buildPayload());
+    if (!res.opened) {
+      showToast('Pop-up diblokir browser. Gunakan tombol Unduh PDF di sebelahnya.');
     }
   };
 
-  const handleNextStudent = () => {
-    if (currentIndex >= 0 && currentIndex < classStudents.length - 1) {
-      setSelectedStudentId(classStudents[currentIndex + 1].id);
-    }
+  const handlePrintCover = () => {
+    if (targetStudents.length === 0) return;
+    openCoverPrintTab(buildPayload());
   };
 
   const handleDownloadPdf = () => {
-    if (studentsToRender.length === 0) {
-      setPrintNotice({
-        type: 'error',
-        message: 'Tidak ada data siswa yang dapat diekspor ke PDF.',
-      });
-      return;
-    }
+    if (targetStudents.length === 0 || isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
     try {
-      setIsExportingPdf(true);
       const filename = generateAndDownloadRaporPdf(buildPayload());
-      setPrintNotice(null);
-      showToast(`File PDF berhasil diunduh: ${filename}`);
-      logActivity('Rapor', `Mengunduh PDF rapor (${filename})`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat membuat PDF.';
-      setPrintNotice({
-        type: 'error',
-        message: `Gagal membuat file PDF rapor: ${msg}`,
-      });
+      showToast(`Berhasil mengunduh ${filename}`);
     } finally {
-      setIsExportingPdf(false);
+      setIsGeneratingPdf(false);
     }
-  };
-
-  const handleOpenBlobTab = () => {
-    if (studentsToRender.length === 0) {
-      setPrintNotice({
-        type: 'error',
-        message: 'Tidak ada data rapor siswa untuk dibuka di tab baru.',
-      });
-      return;
-    }
-    try {
-      const { opened, blobUrl } = openPrintBlobTab(buildPayload());
-      if (opened) {
-        setPrintNotice(null);
-        showToast('Dokumen rapor dibuka di tab baru dan siap dicetak.');
-        logActivity('Rapor', 'Membuka dokumen cetak rapor di tab baru');
-      } else {
-        setPrintNotice({
-          type: 'warning',
-          message:
-            'Pembukaan tab baru diblokir oleh pengaturan sandbox/popup browser. Gunakan tombol "Unduh PDF" untuk menyimpan dan mencetak dokumen rapor.',
-          blobUrl,
-        });
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyiapkan dokumen cetak.';
-      setPrintNotice({ type: 'error', message: msg });
-    }
-  };
-
-  const handlePrint = () => {
-    setPrintNotice(null);
-
-    const printContainer = document.getElementById('rapor-print-area');
-    if (!printContainer || studentsToRender.length === 0) {
-      setPrintNotice({
-        type: 'error',
-        message: 'Elemen rapor tidak ditemukan atau tidak ada data siswa aktif.',
-      });
-      return;
-    }
-
-    const logDesc =
-      printScope === 'class'
-        ? `Mencetak rapor seluruh kelas ${activeClass?.namaKelas ?? ''} (${studentsToRender.length} siswa) Semester ${activeSemester}`
-        : `Mencetak rapor ${activeStudent?.nama ?? ''} (${activeClass?.namaKelas ?? ''}) Semester ${activeSemester}`;
-
-    let beforePrintFired = false;
-    const onBeforePrint = () => {
-      beforePrintFired = true;
-    };
-    window.addEventListener('beforeprint', onBeforePrint, { once: true });
-
-    let printThrew = false;
-    const startTime = performance.now();
-    try {
-      window.focus();
-      window.print();
-    } catch {
-      printThrew = true;
-    }
-    const elapsed = performance.now() - startTime;
-    window.removeEventListener('beforeprint', onBeforePrint);
-
-    if (!printThrew && (beforePrintFired || elapsed > 120)) {
-      window.setTimeout(() => {
-        logActivity('Rapor', logDesc);
-      }, 100);
-      return;
-    }
-
-    try {
-      const { opened, blobUrl } = openPrintBlobTab(buildPayload());
-      if (opened) {
-        showToast('Dialog cetak dibuka melalui tab dokumen A4 terpisah.');
-        logActivity('Rapor', logDesc);
-      } else {
-        setPrintNotice({
-          type: 'warning',
-          message:
-            'Browser preview iframe membatasi dialog cetak langsung (window.print & popup). Klik "Unduh PDF" untuk menghasilkan file PDF A4 rapor sekarang.',
-          blobUrl,
-        });
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Proses pencetakan dibatasi oleh browser.';
-      setPrintNotice({
-        type: 'error',
-        message: `${msg} Silakan gunakan tombol "Unduh PDF".`,
-      });
-    }
-  };
-
-  const handleToggleFullscreen = () => {
-    setFullscreenMode((prev) => {
-      const next = !prev;
-      if (next && activeStudent) {
-        showToast(
-          printScope === 'class'
-            ? `Pratinjau layar penuh kelas ${activeClass?.namaKelas} (${classStudents.length} rapor)`
-            : `Menampilkan pratinjau layar penuh untuk ${activeStudent.nama}`
-        );
-      }
-      return next;
-    });
   };
 
   return (
-    <div
-      className={
-        fullscreenMode
-          ? 'print-fullscreen-wrapper fixed inset-0 z-50 bg-slate-200 overflow-y-auto p-4 sm:p-8'
-          : 'space-y-5'
-      }
-    >
-      <div className="no-print print:hidden bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3.5 rapor-sheet-screen mx-auto">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 flex-wrap">
+    <div className="space-y-6">
+      {/* Control Bar */}
+      <div className="no-print bg-white rounded-xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Kelas / Rombel
+            </label>
             <select
-              value={selectedKelasId}
-              onChange={(e) => setSelectedKelasId(e.target.value)}
-              aria-label="Pilih kelas"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:outline-none focus:border-sky-600"
+              value={selectedClassId}
+              onChange={(e) => {
+                setSelectedClassId(e.target.value);
+                setSelectedStudentId('');
+              }}
+              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0B2240]"
             >
-              {availableClasses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.namaKelas}
+              {availableClasses.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.namaKelas} — {cls.programKeahlian}
                 </option>
               ))}
             </select>
-
-            {printScope === 'single' && (
-              <>
-                <select
-                  value={activeStudent?.id ?? ''}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  aria-label="Pilih siswa"
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:outline-none focus:border-sky-600 flex-1 min-w-[200px] max-w-xs"
-                >
-                  {classStudents.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.nama} ({st.nis})
-                    </option>
-                  ))}
-                </select>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handlePrevStudent}
-                    disabled={currentIndex <= 0}
-                    className="p-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                    title="Siswa sebelumnya"
-                    aria-label="Siswa sebelumnya"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextStudent}
-                    disabled={currentIndex < 0 || currentIndex >= classStudents.length - 1}
-                    className="p-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                    title="Siswa berikutnya"
-                    aria-label="Siswa berikutnya"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </>
-            )}
-
-            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setPrintScope('single')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  printScope === 'single'
-                    ? 'bg-white text-[#0B2240] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Siswa Terpilih
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrintScope('class')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                  printScope === 'class'
-                    ? 'bg-white text-[#0B2240] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Satu Kelas ({classStudents.length})</span>
-              </button>
-            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B2240] bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {fullscreenMode ? (
-                <Minimize2 className="w-3.5 h-3.5" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" />
-              )}
-              <span>{fullscreenMode ? 'Tutup Layar Penuh' : 'Layar Penuh'}</span>
-            </button>
+          {!printAllClass && (
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                Pilih Peserta Didik
+              </label>
+              <select
+                value={activeStudent?.id ?? ''}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-800 min-w-[220px] focus:outline-none focus:ring-2 focus:ring-[#0B2240]"
+              >
+                {classStudents.map((st, i) => (
+                  <option key={st.id} value={st.id}>
+                    {i + 1}. {st.nama} ({st.nis})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-            <button
-              type="button"
-              onClick={handleOpenBlobTab}
-              disabled={studentsToRender.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0B2240] bg-sky-50 hover:bg-sky-100 border border-sky-200 disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Tab Cetak</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={studentsToRender.length === 0 || isExportingPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isExportingPdf ? 'Membuat PDF...' : 'Unduh PDF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              disabled={studentsToRender.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B2240] hover:bg-[#13345E] disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak Rapor</span>
-            </button>
+          <div className="pt-4">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={printAllClass}
+                onChange={(e) => setPrintAllClass(e.target.checked)}
+                className="rounded border-slate-300 text-[#0B2240] focus:ring-[#0B2240]"
+              />
+              <Users className="w-3.5 h-3.5 text-slate-500" />
+              Cetak Satu Kelas ({classStudents.length} siswa)
+            </label>
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-2.5">
-          Format Cetak: <strong className="text-slate-700">A4 Potret</strong> · Semester{' '}
-          <strong className="text-slate-700">{activeSemester}</strong> · Jika dialog cetak browser diblokir oleh mode preview iframe, gunakan <strong className="text-slate-700">Unduh PDF</strong> untuk menyimpan rapor A4 siap cetak secara langsung.
-        </p>
-
-        {printNotice && (
-          <div
-            role="alert"
-            className={`p-3.5 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-              printNotice.type === 'error'
-                ? 'bg-red-50 border-red-200 text-red-800'
-                : 'bg-amber-50 border-amber-200 text-amber-900'
-            }`}
+        {/* Tombol Aksi Cetak & PDF */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrintCover}
+            disabled={targetStudents.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-40 transition-colors"
+            title="Cetak Halaman Sampul (Cover) dan Identitas Lengkap Siswa"
           >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">{printNotice.message}</p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {printNotice.blobUrl && (
-                <a
-                  href={printNotice.blobUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-300 text-amber-900 font-semibold rounded-md hover:bg-amber-100 whitespace-nowrap"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Buka Dokumen</span>
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B2240] text-white font-semibold rounded-md hover:bg-[#13345E] cursor-pointer whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh PDF Sekarang</span>
-              </button>
-            </div>
-          </div>
-        )}
+            <BookOpen className="w-3.5 h-3.5" />
+            Cover &amp; Identitas
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDirectPrint}
+            disabled={targetStudents.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0B2240] text-white hover:bg-[#13325b] disabled:opacity-40 transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Cetak Rapor
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenPrintTab}
+            disabled={targetStudents.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            Tab Cetak
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={targetStudents.length === 0 || isGeneratingPdf}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-40 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {isGeneratingPdf ? 'Membuat PDF...' : 'Unduh PDF'}
+          </button>
+        </div>
       </div>
 
-      {studentsToRender.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500 rapor-sheet-screen mx-auto">
-          <Eye className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-          <p className="text-sm">Tidak ada siswa aktif di kelas ini untuk dipratinjau.</p>
+      {/* Dokumen Pratinjau Rapor */}
+      {targetStudents.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
+          <FileText className="w-8 h-8 mx-auto mb-2 text-slate-400" />
+          Belum ada data peserta didik pada kelas ini.
         </div>
       ) : (
-        <div id="rapor-print-area" className="space-y-8 print:space-y-0">
-          {studentsToRender.map((student, idx) => (
-            <React.Fragment key={student.id}>
-              {printScope === 'class' && idx > 0 && (
-                <div className="no-print print:hidden rapor-sheet-screen mx-auto flex items-center gap-3 text-xs text-slate-400">
-                  <div className="flex-1 h-px bg-slate-300" />
-                  <span>
-                    Pemisah Halaman Cetak (Rapor {idx + 1} dari {studentsToRender.length})
-                  </span>
-                  <div className="flex-1 h-px bg-slate-300" />
-                </div>
-              )}
-              <RaporDocument
-                student={student}
-                schoolClass={activeClass}
-                hasPageBreakAfter={idx < studentsToRender.length - 1}
-              />
-            </React.Fragment>
+        <div className="space-y-8 print:space-y-0">
+          {targetStudents.map((st, idx) => (
+            <RaporDocument
+              key={st.id}
+              student={st}
+              schoolClass={selectedClass}
+              waliKelas={waliKelas}
+              subjects={subjects}
+              grades={grades}
+              attendance={attendance}
+              cocurriculars={cocurriculars}
+              extracurriculars={extracurriculars}
+              homeroomNotes={homeroomNotes}
+              settings={settings}
+              semester={activeSemester}
+              isLast={idx === targetStudents.length - 1}
+            />
           ))}
         </div>
       )}
