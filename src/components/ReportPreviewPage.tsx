@@ -408,11 +408,7 @@ function RaporDocument({ student, schoolClass, hasPageBreakAfter }: RaporDocumen
           </p>
         </div>
       </footer>
-
-      <p className="mt-5 pt-2.5 border-t border-slate-200 text-[9.5px] text-slate-500 text-center">
-        {settings.catatanResmiSekolah}
-      </p>
-    </article>
+          </article>
   );
 }
 
