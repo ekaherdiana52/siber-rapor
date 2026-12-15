@@ -416,7 +416,15 @@ export function buildStandalonePrintHtml(payload: RaporPrintPayload): string {
   @media print {
     body { background: #ffffff; padding: 0; margin: 0; }
     .toolbar { display: none !important; }
-    .rapor-page { max-width: none; margin: 0; padding: 14mm 16mm; border: none; border-radius: 0; }
+    .rapor-page {
+      max-width: none;
+      margin: 0;
+      padding: 14mm 16mm;
+      border: none;
+      border-radius: 0;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
   }
 </style>
 </head>
