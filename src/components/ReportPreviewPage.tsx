@@ -427,7 +427,7 @@ function RaporDocument({
             {settings.namaKepalaSekolah}
           </p>
           <p className="font-mono text-[10px] text-slate-600 mt-0.5">
-            NIP. {settings.nipKepalaSekolah}
+            {formatStaffIdLabel(settings.nipKepalaSekolah)}
           </p>
         </div>
 
@@ -443,7 +443,7 @@ function RaporDocument({
             {waliKelas?.nama ?? 'Wali Kelas'}
           </p>
           <p className="font-mono text-[10px] text-slate-600 mt-0.5">
-            NIP. {waliKelas?.nip ?? '-'}
+            {formatStaffIdLabel(waliKelas?.nip)}
           </p>
         </div>
       </footer>
