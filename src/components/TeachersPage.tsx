@@ -4,6 +4,26 @@ import { useRapor } from '../context/RaporContext';
 import { Teacher } from '../types/rapor';
 import { getPermissions } from '../utils/raporHelpers';
 
+type IdType = 'NIP' | 'NUPTK' | 'NUKS';
+
+function parseTeacherId(raw: string): { idType: IdType; idNumber: string } {
+  const trimmed = (raw || '').trim();
+  const match = trimmed.match(/^(NIP|NUPTK|NUKS)\.?\s*(.*)$/i);
+  if (match) {
+    return {
+      idType: match[1].toUpperCase() as IdType,
+      idNumber: match[2].trim(),
+    };
+  }
+  return { idType: 'NIP', idNumber: trimmed };
+}
+
+function formatTeacherId(idType: IdType, idNumber: string): string {
+  const clean = idNumber.trim();
+  if (!clean || clean === '-') return '-';
+  return `${idType}. ${clean}`;
+}
+
 const EMPTY_TEACHER: Omit<Teacher, 'id'> = {
   nip: '',
   nama: '',
@@ -24,6 +44,8 @@ export function TeachersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<Teacher, 'id'>>(EMPTY_TEACHER);
+  const [idType, setIdType] = useState<IdType>('NIP');
+  const [idNumber, setIdNumber] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -44,23 +66,30 @@ export function TeachersPage() {
   const openAdd = () => {
     setEditingId(null);
     setForm(EMPTY_TEACHER);
+    setIdType('NIP');
+    setIdNumber('');
     setModalOpen(true);
   };
 
   const openEdit = (t: Teacher) => {
     setEditingId(t.id);
     const { id: _id, ...rest } = t;
+    const parsed = parseTeacherId(t.nip);
+    setIdType(parsed.idType);
+    setIdNumber(parsed.idNumber);
     setForm(rest);
     setModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.nama.trim() || !form.nip.trim()) return;
+    const formattedNip = formatTeacherId(idType, idNumber);
+    if (!form.nama.trim() || !formattedNip) return;
     setSaving(true);
+    const payload = { ...form, nip: formattedNip };
     const ok = editingId
-      ? await updateTeacher({ id: editingId, ...form })
-      : await addTeacher(form);
+      ? await updateTeacher({ id: editingId, ...payload })
+      : await addTeacher(payload);
     setSaving(false);
     if (ok) setModalOpen(false);
   };
@@ -75,7 +104,7 @@ export function TeachersPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama guru, NIP, atau bidang studi..."
+              placeholder="Cari nama guru, NIP/NUPTK/NUKS, atau mapel..."
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-600"
             />
           </div>
@@ -110,7 +139,7 @@ export function TeachersPage() {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4 w-12">No</th>
-                <th className="py-3 px-4">NIP / NUPTK</th>
+                <th className="py-3 px-4">NIP / NUPTK / NUKS</th>
                 <th className="py-3 px-4">Nama & Gelar</th>
                 <th className="py-3 px-4">Jabatan / Tugas</th>
                 <th className="py-3 px-4">Bidang Studi Ampuan</th>
@@ -185,14 +214,29 @@ export function TeachersPage() {
             <form onSubmit={handleSave} className="p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK *</label>
-                  <input
-                    required
-                    type="text"
-                    value={form.nip}
-                    onChange={(e) => setForm({ ...form, nip: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:border-sky-600"
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nomor Identitas (NIP / NUPTK / NUKS) *
+                  </label>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={idType}
+                      onChange={(e) => setIdType(e.target.value as IdType)}
+                      aria-label="Jenis Nomor Identitas"
+                      className="px-2.5 py-2 text-xs font-bold border border-slate-300 rounded-lg bg-slate-50 text-[#0B2240] focus:outline-none focus:border-sky-600"
+                    >
+                      <option value="NIP">NIP</option>
+                      <option value="NUPTK">NUPTK</option>
+                      <option value="NUKS">NUKS</option>
+                    </select>
+                    <input
+                      required
+                      type="text"
+                      placeholder="Nomor atau -"
+                      value={idNumber}
+                      onChange={(e) => setIdNumber(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:border-sky-600"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Status Kepegawaian</label>
