@@ -5,7 +5,6 @@ import {
   ExternalLink,
   FileText,
   Printer,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import { useRapor } from '../context/RaporContext';
@@ -516,19 +515,21 @@ export function ReportPreviewPage() {
 
   const handleDirectPrint = () => {
     if (targetStudents.length === 0) return;
-    addLog(
-      'Rapor',
-      printAllClass
-        ? `Mencetak rapor satu kelas (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
-        : `Mencetak rapor siswa ${activeStudent?.nama} (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
-    );
+    if (typeof addLog === 'function') {
+      addLog(
+        'Rapor',
+        printAllClass
+          ? `Mencetak rapor satu kelas (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
+          : `Mencetak rapor siswa ${activeStudent?.nama} (${selectedClass?.namaKelas}) Semester ${activeSemester}.`
+      );
+    }
     window.print();
   };
 
   const handleOpenPrintTab = () => {
     if (targetStudents.length === 0) return;
     const res = openPrintBlobTab(buildPayload());
-    if (!res.opened) {
+    if (!res.opened && typeof showToast === 'function') {
       showToast('Pop-up diblokir browser. Gunakan tombol Unduh PDF di sebelahnya.');
     }
   };
@@ -543,7 +544,9 @@ export function ReportPreviewPage() {
     setIsGeneratingPdf(true);
     try {
       const filename = generateAndDownloadRaporPdf(buildPayload());
-      showToast(`Berhasil mengunduh ${filename}`);
+      if (typeof showToast === 'function') {
+        showToast(`Berhasil mengunduh ${filename}`);
+      }
     } finally {
       setIsGeneratingPdf(false);
     }
